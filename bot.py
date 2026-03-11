@@ -1,20 +1,24 @@
 import os
 import logging
+import threading
+import http.server
+import socketserver
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ContextTypes
 
-# লগিং সেটআপ (বটের স্ট্যাটাস ট্র্যাক করার জন্য)
+# ১. লগিং সেটআপ
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
-# টোকেন (Render-এর Environment Variable থেকে আসবে)
+# ২. টোকেন ও পোর্ট (Render থেকে আসবে)
 TOKEN = os.getenv("BOT_TOKEN")
+PORT = int(os.getenv("PORT", 8080))
 
-# ৫টি ভাষায় মেসেজ ডিকশনারি
+# ৩. ৫টি ভাষায় মেসেজ ডিকশনারি
 MESSAGES = {
     'en': {
         'welcome': "🚀 Welcome to CryptoPulse! Your A-Z Crypto Signal Hub.\nUse /language to change anytime.",
         'plans': "💰 *Subscription Plans:*\n- Free: 1 signal/day\n- Basic: $10 / 700⭐\n- Pro: $30-$60 / 2100-4200⭐",
-        'help': "🆘 Support: @Admin_User\nUse /signals to see today's trends."
+        'help': "🆘 Support: @Admin_User"
     },
     'ru': {
         'welcome': "🚀 Добро пожаловать в CryptoPulse! Ваш центр криптосигналов.\nИспользуйте /language для смены.",
@@ -38,8 +42,8 @@ MESSAGES = {
     }
 }
 
+# ৪. হ্যান্ডলার ফাংশনসমূহ
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # ভাষা নির্বাচনের কিবোর্ড
     keyboard = [
         [InlineKeyboardButton("🇬🇧 English", callback_data='lang_en'),
          InlineKeyboardButton("🇷🇺 Russian", callback_data='lang_ru')],
@@ -48,12 +52,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("🇨🇳 Chinese", callback_data='lang_cn')]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("Please select your language / ভাষা নির্বাচন করুন / Выберите язык:", reply_markup=reply_markup)
+    await update.message.reply_text("Please select your language / ভাষা নির্বাচন করুন:", reply_markup=reply_markup)
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    
     if query.data.startswith('lang_'):
         lang_code = query.data.split('_')[1]
         context.user_data['lang'] = lang_code
@@ -65,17 +68,28 @@ async def plans(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = MESSAGES.get(lang, MESSAGES['en'])
     await update.message.reply_text(msg['plans'], parse_mode='Markdown')
 
+# ৫. রেন্ডার ফ্রি প্ল্যানের জন্য ফেক ওয়েব সার্ভার (যাতে পোর্ট এরর না আসে)
+def run_dummy_server():
+    handler = http.server.SimpleHTTPRequestHandler
+    with socketserver.TCPServer(("", PORT), handler) as httpd:
+        print(f"Serving at port {PORT}")
+        httpd.serve_forever()
+
 if __name__ == '__main__':
     if not TOKEN:
-        print("Error: BOT_TOKEN not found in environment variables!")
+        print("Error: BOT_TOKEN not found!")
     else:
+        # আলাদা থ্রেডে ওয়েব সার্ভার চালানো
+        threading.Thread(target=run_dummy_server, daemon=True).start()
+        
+        # বট অ্যাপ্লিকেশন তৈরি
         app = ApplicationBuilder().token(TOKEN).build()
         
-        # হ্যান্ডলারসমূহ
+        # কমান্ড সেটআপ
         app.add_handler(CommandHandler("start", start))
         app.add_handler(CommandHandler("plans", plans))
-        app.add_handler(CommandHandler("language", start)) # ভাষা পরিবর্তনের জন্য
+        app.add_handler(CommandHandler("language", start))
         app.add_handler(CallbackQueryHandler(button_handler))
         
-        print("CryptoPulse Bot is running...")
+        print("CryptoPulse Bot is running on Render Free Web Service...")
         app.run_polling()

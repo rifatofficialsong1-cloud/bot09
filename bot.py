@@ -6,90 +6,100 @@ import socketserver
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ContextTypes
 
-# ১. লগিং সেটআপ
+# ১. লগিং ও কনফিগারেশন
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
-
-# ২. টোকেন ও পোর্ট (Render থেকে আসবে)
 TOKEN = os.getenv("BOT_TOKEN")
 PORT = int(os.getenv("PORT", 8080))
 
-# ৩. ৫টি ভাষায় মেসেজ ডিকশনারি
+# ২. মাল্টি-ল্যাঙ্গুয়েজ মেসেজ ডাটাবেস
 MESSAGES = {
     'en': {
-        'welcome': "🚀 Welcome to CryptoPulse! Your A-Z Crypto Signal Hub.\nUse /language to change anytime.",
-        'plans': "💰 *Subscription Plans:*\n- Free: 1 signal/day\n- Basic: $10 / 700⭐\n- Pro: $30-$60 / 2100-4200⭐",
-        'help': "🆘 Support: @Admin_User"
-    },
-    'ru': {
-        'welcome': "🚀 Добро пожаловать в CryptoPulse! Ваш центр криптосигналов.\nИспользуйте /language для смены.",
-        'plans': "💰 *Тарифные планы:*\n- Бесплатно: 1 сигнал/день\n- Базовый: $10 / 700⭐\n- Про: $30-$60 / 2100-4200⭐",
-        'help': "🆘 Поддержка: @Admin_User"
-    },
-    'ar': {
-        'welcome': "🚀 مرحبًا بك في CryptoPulse! مركز إشارات الكريبتو الخاص بك.\nاستخدم /language للتغيير.",
-        'plans': "💰 *خطط الاشتراك:*\n- مجاني: 1 إشارة/يوم\n- أساسي: $10 / 700⭐\n- برو: $30-$60 / 2100-4200⭐",
-        'help': "🆘 الدعم: @Admin_User"
+        'welcome': "🚀 *Welcome to CryptoPulse!*\n\nYour premium A-Z Crypto Signal assistant is now active. We provide real-time signals, whale alerts, and market analysis.\n\n👇 *Select an option below to start:*",
+        'plans': "💰 *CryptoPulse Subscription Plans*\n\n🔹 *Free:* 1 Signal/day (Trend + Entry)\n🔹 *Basic:* 3-4 Signals/day (SL/TP1) - $10 / 700⭐\n🔹 *Pro:* 12+ Signals/day (A-Z Analysis) - $30-$60 / 2100⭐\n\nUse /subscribe to upgrade!",
+        'help': "🆘 *CryptoPulse Help Center*\n\n/signals - Get current trading signals\n/plans - View subscription details\n/language - Change bot language\n/referral - Earn by inviting friends\n\nContact Admin: @YourAdminUsername",
+        'signals': "📈 *Market Signals*\n\n(Free User: 0/1 signal used today)\n\n⚠️ No high-confidence signals available right now. Please check back later!",
+        'about': "ℹ️ *About CryptoPulse*\nCryptoPulse uses a powerful engine scanning Top 100 coins using RSI, MACD, and EMA indicators to give you the best entry points."
     },
     'bn': {
-        'welcome': "🚀 CryptoPulse-এ স্বাগতম! আপনার ক্রিপ্টো সিগন্যাল হাব।\nভাষা বদলাতে /language ব্যবহার করুন।",
-        'plans': "💰 *সাবস্ক্রিপশন প্ল্যান:*\n- ফ্রি: ১টি সিগন্যাল/দিন\n- বেসিক: $১০ / ৭০০⭐\n- প্রো: $৩০-$৬০ / ২১০০-৪২০০⭐",
-        'help': "🆘 সাপোর্ট: @Admin_User"
-    },
-    'cn': {
-        'welcome': "🚀 欢迎来到 CryptoPulse！您的全方位加密货币信号中心。\n随时使用 /language 更改语言。",
-        'plans': "💰 *订阅计划:*\n- 免费：1 个信号/天\n- 基础版：$10 / 700⭐\n- 专业版：$30-$60 / 2100-4200⭐",
-        'help': "🆘 支持：@Admin_User"
+        'welcome': "🚀 *CryptoPulse-এ স্বাগতম!*\n\nআপনার প্রিমিয়াম ক্রিপ্টো সিগন্যাল অ্যাসিস্ট্যান্ট এখন সচল। আমরা রিয়েল-টাইম সিগন্যাল, মার্কেট অ্যানালাইসিস এবং আরও অনেক কিছু প্রদান করি।\n\n👇 *শুরু করতে নিচের অপশনগুলো দেখুন:*",
+        'plans': "💰 *সাবস্ক্রিপশন প্ল্যান*\n\n🔹 *ফ্রি:* ১টি সিগন্যাল/দিন\n🔹 *বেসিক:* ৩-৪টি সিগন্যাল (SL/TP1) - $১০ / ৭০০⭐\n🔹 *প্রো:* ১২+ সিগন্যাল (ফুল অ্যানালাইসিস) - $৩০-$৬০ / ২১০০⭐\n\nআপগ্রেড করতে /subscribe ব্যবহার করুন!",
+        'help': "🆘 *হেল্প সেন্টার*\n\n/signals - সিগন্যাল দেখুন\n/plans - প্ল্যানগুলো দেখুন\n/language - ভাষা পরিবর্তন করুন\n/referral - বন্ধুদের ইনভাইট করে আয় করুন\n\nঅ্যাডমিন সাপোর্ট: @YourAdminUsername",
+        'signals': "📈 *মার্কেট সিগন্যাল*\n\n(ফ্রি ইউজার: ০/১ সিগন্যাল বাকি)\n\n⚠️ এই মুহূর্তে কোনো হাই-কনফিডেন্স সিগন্যাল নেই। কিছুক্ষণ পর আবার চেষ্টা করুন!",
+        'about': "ℹ️ *CryptoPulse সম্পর্কে*\nআমরা RSI, MACD এবং EMA ইন্ডিকেটর ব্যবহার করে সেরা এন্ট্রি পয়েন্ট খুঁজে বের করি।"
     }
+    # (অন্য ভাষাগুলো একইভাবে যোগ করা যাবে)
 }
 
-# ৪. হ্যান্ডলার ফাংশনসমূহ
+# ৩. মেইন কিবোর্ড মেনু
+def get_main_keyboard(lang):
+    buttons = [
+        [InlineKeyboardButton("📈 Signals", callback_data='cmd_signals'), InlineKeyboardButton("💰 Plans", callback_data='cmd_plans')],
+        [InlineKeyboardButton("👥 Referral", callback_data='cmd_ref'), InlineKeyboardButton("🌐 Language", callback_data='cmd_lang')],
+        [InlineKeyboardButton("🆘 Help", callback_data='cmd_help')]
+    ]
+    return InlineKeyboardMarkup(buttons)
+
+# ৪. কমান্ড হ্যান্ডলারসমূহ
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # ইউজার প্রথমবার আসলে ভাষা সিলেক্ট করতে বলা হবে
     keyboard = [
-        [InlineKeyboardButton("🇬🇧 English", callback_data='lang_en'),
-         InlineKeyboardButton("🇷🇺 Russian", callback_data='lang_ru')],
-        [InlineKeyboardButton("🇸🇦 Arabic", callback_data='lang_ar'),
-         InlineKeyboardButton("🇧🇩 Bangla", callback_data='lang_bn')],
+        [InlineKeyboardButton("🇬🇧 English", callback_data='lang_en'), InlineKeyboardButton("🇧🇩 Bangla", callback_data='lang_bn')],
+        [InlineKeyboardButton("🇷🇺 Russian", callback_data='lang_ru'), InlineKeyboardButton("🇸🇦 Arabic", callback_data='lang_ar')],
         [InlineKeyboardButton("🇨🇳 Chinese", callback_data='lang_cn')]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text("Please select your language / ভাষা নির্বাচন করুন:", reply_markup=reply_markup)
+    await update.message.reply_text("🌐 *Select Your Language / ভাষা নির্বাচন করুন:*", reply_markup=reply_markup, parse_mode='Markdown')
 
-async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_interaction(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    if query.data.startswith('lang_'):
-        lang_code = query.data.split('_')[1]
-        context.user_data['lang'] = lang_code
-        msg = MESSAGES.get(lang_code, MESSAGES['en'])
-        await query.edit_message_text(text=msg['welcome'])
+    data = query.data
 
-async def plans(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # ভাষা সিলেকশন হ্যান্ডলিং
+    if data.startswith('lang_'):
+        lang = data.split('_')[1]
+        context.user_data['lang'] = lang
+        msg = MESSAGES.get(lang, MESSAGES['en'])
+        await query.edit_message_text(text=msg['welcome'], reply_markup=get_main_keyboard(lang), parse_mode='Markdown')
+
+    # মেনু বাটন হ্যান্ডলিং
+    elif data.startswith('cmd_'):
+        cmd = data.split('_')[1]
+        lang = context.user_data.get('lang', 'en')
+        msg = MESSAGES.get(lang, MESSAGES['en'])
+        
+        if cmd in msg:
+            await query.message.reply_text(text=msg[cmd], parse_mode='Markdown')
+
+# ৫. সাধারণ কমান্ডসমূহ
+async def show_plans(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = context.user_data.get('lang', 'en')
     msg = MESSAGES.get(lang, MESSAGES['en'])
     await update.message.reply_text(msg['plans'], parse_mode='Markdown')
 
-# ৫. রেন্ডার ফ্রি প্ল্যানের জন্য ফেক ওয়েব সার্ভার (যাতে পোর্ট এরর না আসে)
+async def show_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    lang = context.user_data.get('lang', 'en')
+    msg = MESSAGES.get(lang, MESSAGES['en'])
+    await update.message.reply_text(msg['help'], parse_mode='Markdown')
+
+# ৬. রেন্ডার পোর্ট সার্ভার
 def run_dummy_server():
     handler = http.server.SimpleHTTPRequestHandler
     with socketserver.TCPServer(("", PORT), handler) as httpd:
-        print(f"Serving at port {PORT}")
         httpd.serve_forever()
 
 if __name__ == '__main__':
     if not TOKEN:
-        print("Error: BOT_TOKEN not found!")
+        print("Error: No Token Found!")
     else:
-        # আলাদা থ্রেডে ওয়েব সার্ভার চালানো
         threading.Thread(target=run_dummy_server, daemon=True).start()
-        
-        # বট অ্যাপ্লিকেশন তৈরি
         app = ApplicationBuilder().token(TOKEN).build()
         
-        # কমান্ড সেটআপ
         app.add_handler(CommandHandler("start", start))
-        app.add_handler(CommandHandler("plans", plans))
+        app.add_handler(CommandHandler("plans", show_plans))
+        app.add_handler(CommandHandler("help", show_help))
         app.add_handler(CommandHandler("language", start))
-        app.add_handler(CallbackQueryHandler(button_handler))
+        app.add_handler(CallbackQueryHandler(handle_interaction))
         
-        print("CryptoPulse Bot is running on Render Free Web Service...")
+        print("Bot is alive and beautiful!")
         app.run_polling()
